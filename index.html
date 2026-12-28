@@ -505,16 +505,34 @@ var LIMBS=[
  {skin:"#f4c69e",sleeve:"#f45b74",fore:"#f45b74",pants:"#1e3a5f",shin:"#1e3a5f",shoe:"#f7f7f8",accent:"#f9a8d4",watch:"#d6c9a8",longSleeve:true,wide:false,shorts:false},   /* ゆきこ */
  {skin:"#efc096",sleeve:"#4a6a9a",fore:"#efc096",pants:"#c9b48c",shin:"#c9b48c",shoe:"#f7f7f8",accent:"#4a6a9a",watch:"#c0c6ce",longSleeve:false,wide:false,shorts:false,stripe:true} /* じゅん */
 ];
+/* 格闘用パーツ: 元の大きな頭・顔の似せ方・服装をそのまま活かし、首の位置で
+   頭と胴に分けた素材（境界は羽根状に重なる）。頭は首を支点に傾き・遅れて揺れ、
+   胴は腰を支点にひねり・前傾し、関節付きの腕脚と肩・腰でつながる。
+   aspect=素材の縦横比、neckX/neckY=首支点の素材内位置（0..1） */
+var FIGHT_GEO=[
+ {aspect:.6154,neckX:.500,neckY:.633},   /* わかこ */
+ {aspect:.5844,neckX:.511,neckY:.610},   /* ゆうすけ */
+ {aspect:.5107,neckX:.494,neckY:.611},   /* かつのり */
+ {aspect:.5465,neckX:.502,neckY:.642},   /* あつこ */
+ {aspect:.5612,neckX:.504,neckY:.633},   /* ゆきこ */
+ {aspect:.4936,neckX:.507,neckY:.603}    /* じゅん */
+];
 CHARS.forEach(function(c,i){
-  c.limb=LIMBS[i];
+  c.limb=LIMBS[i];c.geo=FIGHT_GEO[i];c.fight={};
   var img=new Image();
   img.onload=function(){c.img=img;
     if(typeof buildCharSelect==="function")buildCharSelect();};
   img.src=c.imgSrc;
-  /* 頭+胴体だけの切り抜き（腕脚は関節付きで描画する） */
-  var core=new Image();
-  core.onload=function(){c.core=core;c.flash=makeFlash(core,"#ffffff");c.red=makeFlash(core,"#ff3b30");};
-  core.src=c.imgSrc.replace(".png","_core.png");
+  ["head","torso"].forEach(function(part){
+    var im=new Image();
+    im.onload=function(){
+      c.fight[part]=im;
+      c.fight[part+"Dark"]=makeFlash(im,"#1c1026");
+      c.fight[part+"White"]=makeFlash(im,"#ffffff");
+      c.fight[part+"Tint"]=makeFlash(im,c.color);
+    };
+    im.src=c.imgSrc.replace(".png","_fight_"+part+".png");
+  });
 });
 function makeFlash(img,color){
   try{
@@ -539,24 +557,6 @@ var TOURNEY_DIFFS=[
 ];
 var TOURNEY_TITLES=["ちびっこラッシュの女王","オナラ竜巻の王者","めがねレーザーの名手",
   "ふんわり掌底の達人","さくら乱舞の女王","ストライプアッパーの鉄壁"];
-/* 格闘中の見た目: 正面写真の貼り付けではなく、相手を向いた3/4ビューの頭・首・胴を
-   手足と同じ描画で一体に描くためのキャラ別データ（髪型・メガネ・服装の特徴） */
-var LOOKS=[
- {hair:"#4e2c1a",hairStyle:"bobBang",faceW:.185,eye:1.15,brow:.7,glasses:0,mouth:"open",blush:.5,
-  torso:"vest",torsoCol:"#26304d",panel:"#7a4a2b",inner:"#26304d"},                 /* わかこ */
- {hair:"#1d1d22",hairStyle:"spiky",faceW:.195,eye:.95,brow:1.25,glasses:0,mouth:"flat",blush:.15,
-  torso:"tee",torsoCol:"#3b3b40",panel:"#f59e0b",inner:"#3b3b40"},                  /* ゆうすけ */
- {hair:"#232329",hairStyle:"swept",faceW:.175,eye:.85,brow:.9,glasses:1,mouth:"flat",blush:0,
-  torso:"shirtOpen",torsoCol:"#5d6875",panel:"#f4f4f6",inner:"#f4f4f6"},            /* かつのり */
- {hair:"#26221f",hairStyle:"bobSide",faceW:.180,eye:.95,brow:.6,glasses:0,mouth:"smile",blush:.45,
-  torso:"jumper",torsoCol:"#17171b",panel:"#f3f0ea",inner:"#f3f0ea"},               /* あつこ */
- {hair:"#5f371f",hairStyle:"shortBob",faceW:.185,eye:1.0,brow:.6,glasses:0,mouth:"smile",blush:.55,
-  torso:"cardigan",torsoCol:"#f45b74",panel:"#fff7f7",inner:"#fff7f7"},             /* ゆきこ */
- {hair:"#4a4a50",hairStyle:"greyShort",faceW:.180,eye:.85,brow:.85,glasses:2,mouth:"gentle",blush:.1,
-  torso:"stripeShirt",torsoCol:"#4a6a9a",panel:"#f4f6fa",inner:"#f4f6fa"}           /* じゅん */
-];
-CHARS.forEach(function(c,i){c.look=LOOKS[i];});
-
 /* ---------------- world / state ---------------- */
 var WALL=10.35, GRAV=27, WIN_ROUNDS=2;
 /* 通常は60秒ラウンド。勝ち抜き戦は1試合全体が約45秒で決着するよう20秒ラウンド+HP低め */
@@ -1440,8 +1440,8 @@ function renderBackground(){
   var g=bgCanvas.getContext("2d");g.scale(DPR,DPR);
   /* 夜の道場アリーナ（サッカーと分けた格闘専用ステージ） */
   var sky=g.createLinearGradient(0,0,0,GROUND_Y);
-  sky.addColorStop(0,"#070b26");sky.addColorStop(.45,"#1b1e4d");
-  sky.addColorStop(.78,"#43306e");sky.addColorStop(1,"#7a4468");
+  sky.addColorStop(0,"#0a1030");sky.addColorStop(.45,"#23255c");
+  sky.addColorStop(.78,"#4b3578");sky.addColorStop(1,"#8a4f6e");
   g.fillStyle=sky;g.fillRect(0,0,VW,GROUND_Y+2);
   /* 星 */
   for(var i=0;i<130;i++){
@@ -1613,7 +1613,7 @@ function renderBackground(){
   /* 床の照り返し */
   var sheen=g.createRadialGradient(ORIGIN_X,GROUND_Y+(VH-GROUND_Y)*.3,0,
     ORIGIN_X,GROUND_Y+(VH-GROUND_Y)*.3,VW*.42);
-  sheen.addColorStop(0,"rgba(255,226,170,.20)");sheen.addColorStop(1,"rgba(255,226,170,0)");
+  sheen.addColorStop(0,"rgba(255,226,170,.27)");sheen.addColorStop(1,"rgba(255,226,170,0)");
   g.fillStyle=sheen;g.fillRect(0,GROUND_Y,VW,VH-GROUND_Y);
   /* リング中央の円 + 闘エンブレム */
   g.save();g.translate(ORIGIN_X,GROUND_Y+(VH-GROUND_Y)*.44);g.scale(1,.33);
@@ -1642,7 +1642,7 @@ function renderBackground(){
   });
   /* ビネット */
   var vig=g.createRadialGradient(VW/2,VH*.46,VH*.42,VW/2,VH*.5,VW*.72);
-  vig.addColorStop(0,"rgba(0,0,0,0)");vig.addColorStop(1,"rgba(4,2,16,.5)");
+  vig.addColorStop(0,"rgba(0,0,0,0)");vig.addColorStop(1,"rgba(4,2,16,.42)");
   g.fillStyle=vig;g.fillRect(0,0,VW,VH);
 }
 function drawCrowd(now){
@@ -1727,9 +1727,9 @@ function kfPose(el,keys){
 }
 function stancePose(p,now){
   var bob=Math.sin(now*.0055+p.side*2.1);
-  return {lean:.07+bob*.015,twist:bob*.08,hipX:0,hipY:.295+bob*.006,rot:0,spin:1,
-    ffx:.205,ffy:.495+bob*.012,fbx:.095,fby:.555-bob*.012,
-    ftfx:.165,ftfy:.035,ftbx:-.175,ftby:.035,
+  return {lean:.07+bob*.015,twist:bob*.08,hipX:0,hipY:.308+bob*.006,rot:0,spin:1,
+    ffx:.245,ffy:.565+bob*.012,fbx:.125,fby:.605-bob*.012,
+    ftfx:.168,ftfy:.035,ftbx:-.172,ftby:.035,
     sFF:1,sFB:1,sLeg:1,palm:0,glow:0,footAngF:0,footAngB:0};
 }
 function footCycle(ph,stride,lift){
@@ -1853,12 +1853,12 @@ function fighterPose(p,now){
       var hold=poseWith(strike,{lean:.19,hipX:.065});
       if(front){
         wind=poseWith(wind,{ffx:.015,ffy:.545,fbx:.10,fby:.565});
-        strike=poseWith(strike,{ffx:.505,ffy:.55,sFF:1.38,fbx:.09,fby:.575});
-        hold=poseWith(hold,{ffx:.485,ffy:.55,sFF:1.32,fbx:.09,fby:.57});
+        strike=poseWith(strike,{ffx:.545,ffy:.575,sFF:1.30,fbx:.11,fby:.60});
+        hold=poseWith(hold,{ffx:.525,ffy:.575,sFF:1.26,fbx:.11,fby:.595});
       }else{
         wind=poseWith(wind,{fbx:-.075,fby:.55,ffx:.20,ffy:.52});
-        strike=poseWith(strike,{fbx:.50,fby:.565,sFB:1.38,ffx:.17,ffy:.50});
-        hold=poseWith(hold,{fbx:.48,fby:.565,sFB:1.32,ffx:.17,ffy:.50});
+        strike=poseWith(strike,{fbx:.535,fby:.585,sFB:1.42,ffx:.19,ffy:.53});
+        hold=poseWith(hold,{fbx:.515,fby:.585,sFB:1.36,ffx:.19,ffy:.53});
       }
       return kfPose(el,[[0,airBase],[a.startup,wind,easeOut],
         [a.startup+a.active*.85,strike,easeInOut],
@@ -1869,9 +1869,9 @@ function fighterPose(p,now){
         ftfx:.255,ftfy:.315,ftbx:p.onGround?-.09:airBase.ftbx,footAngF:-.4,footAngB:.35,
         ffx:-.04,ffy:.60,fbx:.17,fby:.50});
       var kStrike=poseWith(airBase,{lean:-.24,twist:.55,hipX:.055,hipY:.335,sLeg:1.38,
-        ftfx:.575,ftfy:.375,ftbx:p.onGround?-.10:airBase.ftbx,footAngF:-.15,footAngB:.55,
+        ftfx:.60,ftfy:.385,ftbx:p.onGround?-.10:airBase.ftbx,footAngF:-.15,footAngB:.55,
         ffx:-.24,ffy:.64,fbx:.21,fby:.45});
-      var kHold=poseWith(kStrike,{ftfx:.555,ftfy:.37,lean:-.21});
+      var kHold=poseWith(kStrike,{ftfx:.58,ftfy:.38,lean:-.21});
       var reChamber=poseWith(chamber,{hipY:.315,ftfy:.29});
       return kfPose(el,[[0,airBase],[a.startup*.62,chamber,easeOut],
         [a.startup,poseWith(chamber,{ftfy:.33,lean:-.10}),easeInOut],
@@ -1885,7 +1885,7 @@ function fighterPose(p,now){
   if(p.guarding||p.guardStunT>0){
     var gs=p.guardStunT>0?clamp(p.guardStunT*4,0,1):0;
     return poseWith(base,{lean:.12-.16*gs,hipX:-.05*gs,hipY:.272,
-      ffx:.215,ffy:.565,fbx:.155,fby:.445,ftfx:.185,ftbx:-.205,footAngB:.25});
+      ffx:.245,ffy:.60,fbx:.175,fby:.495,ftfx:.20,ftbx:-.215,footAngB:.25});
   }
   /* --- 勝利ポーズ --- */
   if(p.celebrate>0){
@@ -2017,7 +2017,7 @@ function drawJoint(x,y,r,color){
   var grad=ctx.createRadialGradient(x-r*.35,y-r*.4,r*.15,x,y,r*1.15);
   grad.addColorStop(0,shade(color,.3));grad.addColorStop(.6,color);grad.addColorStop(1,shade(color,-.3));
   ctx.fillStyle=grad;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();
-  ctx.strokeStyle="rgba(24,12,28,.45)";ctx.lineWidth=Math.max(1.2,r*.09);ctx.stroke();
+  ctx.strokeStyle="rgba(24,12,28,.16)";ctx.lineWidth=Math.max(1,r*.05);ctx.stroke();
 }
 function drawFist(x,y,r,skin,palm,ang){
   ctx.save();ctx.translate(x,y);ctx.rotate(ang||0);
@@ -2048,7 +2048,7 @@ function drawFist(x,y,r,skin,palm,ang){
   ctx.restore();
 }
 function drawShoe(x,y,H,limb,ang,back){
-  var L=H*.135,hh=H*.058;
+  var L=H*.152,hh=H*.065;
   ctx.save();ctx.translate(x,y);ctx.rotate(ang||0);
   ctx.save();ctx.translate(2,3);ctx.fillStyle="rgba(10,4,24,.3)";
   ctx.beginPath();ctx.ellipse(L*.18,hh*.32,L*.56,hh*.42,0,0,7);ctx.fill();ctx.restore();
@@ -2089,7 +2089,7 @@ function drawShoe(x,y,H,limb,ang,back){
   ctx.restore();
 }
 function drawArm(shX,shY,fistX,fistY,H,limb,back,stretch,palm,glowColor){
-  var l1=H*.14*stretch,l2=H*.13*stretch;
+  var l1=H*.165*stretch,l2=H*.155*stretch;
   var poleY=fistY<shY-H*.1?-1:.25;
   var ik=solveIK(shX,shY,fistX,fistY,l1,l2,-.45,poleY);
   var dark=back?.20:0;
@@ -2098,7 +2098,7 @@ function drawArm(shX,shY,fistX,fistY,H,limb,back,stretch,palm,glowColor){
   var skin=dark?shade(limb.skin,-dark):limb.skin;
   var wScale=1/Math.sqrt(stretch);
   /* 上腕（袖） */
-  drawSeg(shX,shY,ik.jx,ik.jy,H*.098*wScale,H*.078*wScale,sleeve,
+  drawSeg(shX,shY,ik.jx,ik.jy,H*.110*wScale,H*.088*wScale,sleeve,
     {folds:true,stripe:limb.stripe});
   /* 肩の袖口（胴から腕が自然に出るよう肩を丸く覆う） */
   ctx.save();
@@ -2106,9 +2106,9 @@ function drawArm(shX,shY,fistX,fistY,H,limb,back,stretch,palm,glowColor){
   capG.addColorStop(0,shade(sleeve,.16));capG.addColorStop(.65,sleeve);
   capG.addColorStop(1,shade(sleeve,-.26));
   ctx.fillStyle=capG;
-  ctx.beginPath();ctx.ellipse(shX,shY,H*.052*wScale,H*.058*wScale,
+  ctx.beginPath();ctx.ellipse(shX,shY,H*.053*wScale,H*.059*wScale,
     Math.atan2(ik.jy-shY,ik.jx-shX),0,7);ctx.fill();
-  ctx.strokeStyle="rgba(24,12,28,.4)";ctx.lineWidth=Math.max(1.1,H*.0045);ctx.stroke();
+  ctx.strokeStyle="rgba(24,12,28,.22)";ctx.lineWidth=Math.max(1,H*.004);ctx.stroke();
   ctx.restore();
   if(!limb.longSleeve){                             /* 半袖の裾 */
     var hx=lerp(shX,ik.jx,.78),hy=lerp(shY,ik.jy,.78);
@@ -2116,9 +2116,9 @@ function drawArm(shX,shY,fistX,fistY,H,limb,back,stretch,palm,glowColor){
     drawSeg(hx-hdx/hd*H*.016,hy-hdy/hd*H*.016,hx+hdx/hd*H*.016,hy+hdy/hd*H*.016,
       H*.088*wScale,H*.086*wScale,shade(sleeve,-.20),{stripe:limb.stripe});
   }
-  drawJoint(ik.jx,ik.jy,H*.037*wScale,limb.longSleeve?sleeve:skin);
+  drawJoint(ik.jx,ik.jy,H*.038*wScale,limb.longSleeve?sleeve:skin);
   /* 前腕 */
-  drawSeg(ik.jx,ik.jy,ik.ex,ik.ey,H*.072*wScale,H*.056*wScale,fore,
+  drawSeg(ik.jx,ik.jy,ik.ex,ik.ey,H*.084*wScale,H*.065*wScale,fore,
     {folds:limb.longSleeve});
   /* 袖口 / 時計 */
   var dx=ik.ex-ik.jx,dy=ik.ey-ik.jy,d=Math.max(1,Math.sqrt(dx*dx+dy*dy));
@@ -2138,18 +2138,18 @@ function drawArm(shX,shY,fistX,fistY,H,limb,back,stretch,palm,glowColor){
     ctx.beginPath();ctx.arc(ik.ex,ik.ey,H*.11,0,7);ctx.fill();ctx.restore();
   }
   var fistAng=Math.atan2(uy,ux)+Math.PI/2;
-  drawFist(ik.ex+ux*H*.018,ik.ey+uy*H*.018,H*.050,skin,palm,palm?fistAng-Math.PI/2:fistAng*.35);
+  drawFist(ik.ex+ux*H*.020,ik.ey+uy*H*.020,H*.058,skin,palm,palm?fistAng-Math.PI/2:fistAng*.35);
   return ik;
 }
 function drawLeg(hipX,hipY,footX,footY,H,limb,back,stretch,footAng){
-  var l1=H*.17*stretch,l2=H*.16*stretch;
+  var l1=H*.185*stretch,l2=H*.175*stretch;
   var ik=solveIK(hipX,hipY,footX,footY,l1,l2,1,.12);
   var dark=back?.20:0;
   var pants=dark?shade(limb.pants,-dark):limb.pants;
   var shin=dark?shade(limb.shin,-dark):limb.shin;
   var skin=dark?shade(limb.skin,-dark):limb.skin;
   var wScale=1/Math.sqrt(stretch);
-  var thighW=limb.wide?H*.130:H*.116;
+  var thighW=limb.wide?H*.142:H*.129;
   if(limb.shorts){
     /* 太もも（肌）+ ショートパンツの裾 */
     drawSeg(hipX,hipY,ik.jx,ik.jy,thighW*wScale,H*.082*wScale,skin,{});
@@ -2159,12 +2159,12 @@ function drawLeg(hipX,hipY,footX,footY,H,limb,back,stretch,footAng){
     drawSeg(mx-dx/d*H*.02,my-dy/d*H*.02,mx,my,thighW*1.0*wScale,thighW*.98*wScale,
       shade(pants,.28),{}); /* 裾のライン */
   }else{
-    drawSeg(hipX,hipY,ik.jx,ik.jy,thighW*wScale,(limb.wide?H*.105:H*.084)*wScale,pants,{folds:true});
+    drawSeg(hipX,hipY,ik.jx,ik.jy,thighW*wScale,(limb.wide?H*.120:H*.103)*wScale,pants,{folds:true});
   }
-  drawJoint(hipX,hipY,thighW*.44*wScale,pants);    /* 脚の付け根を腰につなぐ */
-  drawJoint(ik.jx,ik.jy,H*.036*wScale,limb.shorts?skin:pants);
-  var shinW=limb.wide?H*.108:H*.080;
-  drawSeg(ik.jx,ik.jy,ik.ex,ik.ey,shinW*wScale,(limb.wide?H*.092:H*.058)*wScale,shin,
+  drawJoint(hipX,hipY,thighW*.40*wScale,pants);    /* 脚の付け根を腰につなぐ */
+  drawJoint(ik.jx,ik.jy,H*.033*wScale,limb.shorts?skin:pants);
+  var shinW=limb.wide?H*.122:H*.100;
+  drawSeg(ik.jx,ik.jy,ik.ex,ik.ey,shinW*wScale,(limb.wide?H*.104:H*.072)*wScale,shin,
     {folds:!limb.shorts});
   if(limb.shorts){ /* ソックス */
     var dx2=ik.ex-ik.jx,dy2=ik.ey-ik.jy,d2=Math.max(1,Math.sqrt(dx2*dx2+dy2*dy2));
@@ -2175,7 +2175,7 @@ function drawLeg(hipX,hipY,footX,footY,H,limb,back,stretch,footAng){
   return ik;
 }
 function drawPelvis(pose,H,limb){
-  var x=pose.hipX*H,y=-pose.hipY*H,w=H*.245,h=H*.140;
+  var x=pose.hipX*H,y=-pose.hipY*H,w=H*.254,h=H*.142;
   ctx.save();ctx.translate(x,y);ctx.rotate(pose.lean*.45);
   var grad=ctx.createLinearGradient(0,-h*.6,0,h*.6);
   grad.addColorStop(0,shade(limb.pants,.20));grad.addColorStop(.5,limb.pants);
@@ -2190,477 +2190,74 @@ function drawPelvis(pose,H,limb){
   ctx.closePath();ctx.fill();
   ctx.strokeStyle="rgba(24,12,28,.5)";ctx.lineWidth=Math.max(1.3,H*.006);ctx.stroke();
   /* ウエストバンド + 前中心の縫い目 + ポケット */
-  ctx.fillStyle=shade(limb.pants,-.24);
-  ctx.fillRect(-w/2,-h*.60,w,h*.20);
-  ctx.strokeStyle="rgba(0,0,0,.28)";ctx.lineWidth=Math.max(1.1,H*.005);
+  ctx.fillStyle=shade(limb.pants,-.16);
+  ctx.fillRect(-w*.46,-h*.60,w*.92,h*.17);
+  ctx.strokeStyle="rgba(0,0,0,.16)";ctx.lineWidth=Math.max(1.1,H*.005);
   ctx.beginPath();ctx.moveTo(0,-h*.4);ctx.lineTo(0,h*.5);ctx.stroke();
   ctx.beginPath();ctx.arc(-w*.34,-h*.18,w*.16,.2,2.2);ctx.stroke();
   ctx.beginPath();ctx.arc(w*.34,-h*.18,w*.16,.9,2.9);ctx.stroke();
   ctx.restore();
 }
-/* ---- 頭・首・胴を手足と同じ描画で一体に描く（相手を向いた3/4ビュー） ----
-   pose座標系（+x=前方）の中で、腰→肩→首→頭を lean/twist に連動させる。
-   顔の向き・肩と袖・腰と裾・服装の色が手足とつながる。 */
-function drawTorsoHead(p,pose,H,limb){
-  var c=CHARS[p.char],look=c.look,skin=limb.skin;
-  var hipX=pose.hipX*H,hipY=-pose.hipY*H;
-  var lean=pose.lean,twist=pose.twist||0;
-  var ux=Math.sin(lean),uy=-Math.cos(lean);          /* 胴の上方向 */
-  var sxv=Math.cos(lean),syv=Math.sin(lean);         /* 前方向（胸側） */
-  function P(du,ds){return {x:hipX+(ux*du+sxv*ds)*H,y:hipY+(uy*du+syv*ds)*H};}
-  function pathOf(pts){
-    ctx.beginPath();
-    ctx.moveTo(pts[0].x,pts[0].y);
-    for(var i=1;i<pts.length;i++){
-      var a=pts[i-1],b=pts[i],mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
-      if(i===1)ctx.lineTo(mx,my);
-      ctx.quadraticCurveTo(b.x,b.y,(b.x+pts[(i+1)%pts.length].x)/2,(b.y+pts[(i+1)%pts.length].y)/2);
-    }
-    ctx.closePath();
-  }
-  var tw=twist*.02;
-  /* 首（頭と胴をつなぐ。顎の下に影） */
-  var neckTop=P(.435,.005+tw),neckBase=P(.205,0);
-  ctx.save();
-  var ng=ctx.createLinearGradient(P(.3,-.05).x,P(.3,-.05).y,P(.3,.06).x,P(.3,.06).y);
-  ng.addColorStop(0,shade(skin,-.30));ng.addColorStop(.55,shade(skin,-.10));ng.addColorStop(1,skin);
-  ctx.fillStyle=ng;
-  pathOf([P(.20,-.048),P(.43,-.040+tw),P(.45,.036+tw),P(.20,.054)]);
-  ctx.fill();
-  ctx.fillStyle="rgba(120,60,35,.35)";               /* 顎下の影 */
-  pathOf([P(.375,-.042+tw),P(.435,-.038+tw),P(.45,.034+tw),P(.385,.046+tw)]);
-  ctx.fill();
-  ctx.restore();
-
-  /* 胴（横向きの胸〜背中。裾は腰に重なってズボンとつながる） */
-  var torsoPts=[P(-.055,-.102),P(.06,-.104),P(.17,-.104+tw*.5),P(.235,-.086+tw),
-    P(.262,-.038+tw),P(.258,.046+tw),P(.228,.090+tw),P(.15,.124+tw),P(.05,.114),
-    P(-.055,.106),P(-.078,.01)];
-  function torsoPath(){pathOf(torsoPts);}
-  ctx.save();
-  torsoPath();ctx.clip();
-  var tg=ctx.createLinearGradient(P(.1,.11).x,P(.1,.11).y,P(.1,-.10).x,P(.1,-.10).y);
-  tg.addColorStop(0,shade(look.torsoCol,.26));
-  tg.addColorStop(.45,look.torsoCol);
-  tg.addColorStop(1,shade(look.torsoCol,-.34));
-  ctx.fillStyle=tg;
-  ctx.fillRect(hipX-H*.35,hipY-H*.42,H*.7,H*.55);
-  function band(ds0,ds1,col){                        /* 胴の前後方向の帯 */
-    ctx.fillStyle=col;
-    pathOf([P(-.09,ds0),P(.30,ds0+(ds0>0?tw:tw*.4)),P(.30,ds1+tw),P(-.09,ds1)]);
-    ctx.fill();
-  }
-  function vline(ds,col,w,du0,du1){
-    var a=P(du0==null?-.07:du0,ds),b=P(du1==null?.28:du1,ds+tw);
-    ctx.strokeStyle=col;ctx.lineWidth=w;ctx.lineCap="round";
-    ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
-  }
-  if(look.torso==="vest"){                          /* わかこ: ボアベスト+紺ジャケット */
-    band(-.12,.050,look.panel);
-    ctx.strokeStyle="rgba(60,32,16,.45)";ctx.lineWidth=Math.max(1.1,H*.005);
-    for(var vy=0;vy<9;vy++)for(var vx=0;vx<6;vx++){
-      var bp=P(-.03+vy*.033,-.092+vx*.024+Math.sin(vy*7+vx*3)*.004);
-      ctx.beginPath();ctx.arc(bp.x,bp.y,H*.010,Math.PI*.15,Math.PI*1.5);ctx.stroke();
-    }
-    ctx.strokeStyle="rgba(255,220,180,.35)";
-    for(var vy2=0;vy2<9;vy2++)for(var vx2=0;vx2<6;vx2++){
-      var bp2=P(-.018+vy2*.033,-.084+vx2*.024+Math.cos(vy2*5+vx2*4)*.004);
-      ctx.beginPath();ctx.arc(bp2.x,bp2.y,H*.008,Math.PI*1.1,Math.PI*2.2);ctx.stroke();
-    }
-    vline(.054,"rgba(10,14,30,.8)",H*.010);          /* 前ジッパー */
-    vline(.066,"rgba(200,215,240,.5)",H*.004);
-    /* バッグのストラップ（斜め）+丸チャーム */
-    var s0=P(.245,-.070+tw),s1=P(-.02,.095);
-    ctx.strokeStyle="#14141a";ctx.lineWidth=H*.020;ctx.lineCap="round";
-    ctx.beginPath();ctx.moveTo(s0.x,s0.y);ctx.lineTo(s1.x,s1.y);ctx.stroke();
-    ctx.strokeStyle="rgba(255,255,255,.25)";ctx.lineWidth=H*.004;
-    ctx.beginPath();ctx.moveTo(s0.x,s0.y-H*.006);ctx.lineTo(s1.x,s1.y-H*.006);ctx.stroke();
-    var ch=P(.015,.080);
-    ctx.fillStyle="#f3e2c7";ctx.beginPath();ctx.arc(ch.x,ch.y,H*.026,0,7);ctx.fill();
-    ctx.strokeStyle="rgba(90,60,30,.7)";ctx.lineWidth=Math.max(1.1,H*.004);ctx.stroke();
-    ctx.fillStyle="#8a5a33";ctx.beginPath();ctx.arc(ch.x,ch.y,H*.011,0,7);ctx.fill();
-  }else if(look.torso==="tee"){                     /* ゆうすけ: グレーT+カラフルな胸プリント */
-    var gp=P(.145,.005+tw*.6);
-    ctx.save();ctx.translate(gp.x,gp.y);ctx.rotate(lean);
-    ctx.fillStyle="#f59e0b";ctx.fillRect(-H*.045,-H*.040,H*.09,H*.052);
-    ctx.fillStyle="#dc2626";ctx.fillRect(-H*.045,-H*.040,H*.09,H*.016);
-    ctx.fillStyle="#fde68a";ctx.fillRect(-H*.032,-H*.018,H*.064,H*.020);
-    ctx.fillStyle="rgba(255,255,255,.85)";
-    ctx.fillRect(-H*.038,H*.022,H*.076,H*.006);
-    ctx.fillRect(-H*.030,H*.034,H*.060,H*.005);
-    ctx.restore();
-    vline(-.055,"rgba(0,0,0,.25)",H*.008);
-  }else if(look.torso==="jumper"){                  /* あつこ: 白レース+黒Vジャンパー */
-    ctx.fillStyle=look.panel;
-    pathOf([P(.30,-.12),P(.30,.13),P(.155,.13),P(.205,-.01),P(.16,-.12)]);
-    ctx.fill();
-    ctx.fillStyle="rgba(160,150,140,.5)";
-    for(var ly=0;ly<4;ly++)for(var lx=0;lx<7;lx++){
-      var lp=P(.175+ly*.030,-.092+lx*.032+((ly%2)?.014:0));
-      ctx.beginPath();ctx.arc(lp.x,lp.y,H*.005,0,7);ctx.fill();
-    }
-    var v0=P(.255,.075+tw),v1=P(.165,-.005);
-    ctx.strokeStyle="rgba(0,0,0,.55)";ctx.lineWidth=H*.008;ctx.lineCap="round";
-    ctx.beginPath();ctx.moveTo(v0.x,v0.y);ctx.lineTo(v1.x,v1.y);ctx.stroke();
-  }else{                                            /* 開いた上着+白インナー（かつのり/ゆきこ/じゅん） */
-    if(look.torso==="stripeShirt"){
-      for(var st=-5;st<=1;st++)
-        vline(st*.019,"rgba(240,246,255,.75)",H*.0075);
-    }
-    if(look.torso==="cardigan"){
-      ctx.strokeStyle="rgba(160,30,55,.35)";ctx.lineWidth=Math.max(1.1,H*.005);
-      for(var kn=0;kn<7;kn++){
-        var ka=P(-.02+kn*.04,-.105),kb=P(-.02+kn*.04,.040);
-        ctx.beginPath();ctx.moveTo(ka.x,ka.y);ctx.lineTo(kb.x,kb.y);ctx.stroke();
-      }
-    }
-    band(.042,.135,look.panel);                     /* 白インナー（胸側） */
-    var ig=ctx.createLinearGradient(P(.1,.10).x,P(.1,.10).y,P(.1,.03).x,P(.1,.03).y);
-    ig.addColorStop(0,"rgba(255,255,255,.0)");ig.addColorStop(1,"rgba(90,90,110,.28)");
-    ctx.fillStyle=ig;
-    pathOf([P(-.09,.042),P(.30,.042+tw),P(.30,.135+tw),P(-.09,.135)]);ctx.fill();
-    vline(.042,"rgba(0,0,0,.4)",H*.007);             /* 前開きの縁 */
-    for(var bt=0;bt<4;bt++){                        /* ボタン */
-      var bpp=P(.015+bt*.058,.030);
-      ctx.fillStyle=look.torso==="cardigan"?"#fff1f2":shade(look.torsoCol,-.35);
-      ctx.beginPath();ctx.arc(bpp.x,bpp.y,H*.009,0,7);ctx.fill();
-      ctx.strokeStyle="rgba(0,0,0,.35)";ctx.lineWidth=1;ctx.stroke();
-    }
-    var pk=P(.135,-.052+tw*.5);                     /* 胸ポケット */
-    if(look.torso!=="cardigan"){
-      ctx.save();ctx.translate(pk.x,pk.y);ctx.rotate(lean);
-      ctx.strokeStyle="rgba(0,0,0,.4)";ctx.lineWidth=Math.max(1.1,H*.005);
-      ctx.strokeRect(-H*.026,-H*.024,H*.052,H*.048);
-      ctx.beginPath();ctx.moveTo(-H*.026,-H*.010);ctx.lineTo(H*.026,-H*.010);ctx.stroke();
-      ctx.restore();
-    }
-  }
-  /* 影とリムライト・しわ（質感の統一） */
-  band(-.13,-.080,"rgba(8,4,20,.30)");
-  vline(.112,"rgba(255,240,215,.38)",H*.010,-.04,.22);
-  ctx.strokeStyle="rgba(0,0,0,.20)";ctx.lineWidth=Math.max(1.1,H*.005);ctx.lineCap="round";
-  [.02,.09].forEach(function(du){
-    var fa=P(du,-.072),fb=P(du+.035,.060);
-    ctx.beginPath();ctx.moveTo(fa.x,fa.y);
-    ctx.quadraticCurveTo(P(du+.02,-.005).x,P(du+.02,-.005).y,fb.x,fb.y);ctx.stroke();
-  });
-  ctx.restore();
-  torsoPath();
-  ctx.strokeStyle="rgba(24,12,28,.55)";ctx.lineWidth=Math.max(1.4,H*.007);ctx.stroke();
-  /* 襟まわり */
-  ctx.save();
-  if(look.torso==="vest"){
-    ctx.fillStyle=look.panel;
-    pathOf([P(.225,-.092+tw),P(.285,-.052+tw),P(.285,.054+tw),P(.225,.094+tw),P(.245,.0+tw)]);
-    ctx.fill();ctx.strokeStyle="rgba(60,32,16,.6)";ctx.lineWidth=Math.max(1.2,H*.005);ctx.stroke();
-  }else if(look.torso==="tee"||look.torso==="jumper"){
-    ctx.strokeStyle=shade(look.torso==="tee"?look.torsoCol:look.panel,-.25);
-    ctx.lineWidth=H*.016;ctx.lineCap="round";
-    ctx.beginPath();
-    var ca=P(.255,-.045+tw),cb=P(.235,.0+tw),cc=P(.255,.050+tw);
-    ctx.moveTo(ca.x,ca.y);ctx.quadraticCurveTo(cb.x,cb.y,cc.x,cc.y);ctx.stroke();
-  }else{
-    [1,-1].forEach(function(sgn){                   /* シャツ/カーディガンの襟 */
-      ctx.fillStyle=shade(look.torsoCol,sgn>0?.10:-.14);
-      pathOf([P(.272,sgn*.014+tw),P(.238,sgn*.090+tw),P(.205,sgn*.046+tw),P(.242,sgn*.006+tw)]);
-      ctx.fill();ctx.strokeStyle="rgba(24,12,28,.45)";
-      ctx.lineWidth=Math.max(1.1,H*.0045);ctx.stroke();
-    });
-  }
-  if(p.char===4){                                   /* ゆきこ: ネックレス */
-    var na=P(.258,-.040+tw),nb=P(.205,.045+tw),nc=P(.258,.048+tw);
-    ctx.strokeStyle="rgba(190,170,140,.95)";ctx.lineWidth=Math.max(1.2,H*.0045);
-    ctx.beginPath();ctx.moveTo(na.x,na.y);
-    ctx.quadraticCurveTo(nb.x,nb.y,nc.x,nc.y);ctx.stroke();
-    ctx.fillStyle="#e8e2d4";ctx.beginPath();ctx.arc(nb.x,nb.y+H*.008,H*.013,0,7);ctx.fill();
-    ctx.strokeStyle="rgba(120,105,80,.8)";ctx.lineWidth=1;ctx.stroke();
-  }
-  ctx.restore();
-
-  /* ---- 頭（3/4ビュー: 顔は前方を向く） ---- */
-  var HC=P(.462,.014+tw);
-  var rx=look.faceW*H,ry=H*.202;
-  ctx.save();
-  ctx.translate(HC.x,HC.y);
-  ctx.rotate(lean*.45+twist*.05);
-  var hair=look.hair;
-  function hairGrad(){
-    var g=ctx.createLinearGradient(-rx,-ry,rx*.7,ry*.6);
-    g.addColorStop(0,shade(hair,.20));g.addColorStop(.42,hair);g.addColorStop(1,shade(hair,-.34));
-    return g;
-  }
-  function hairStrands(n,spread){
-    ctx.lineCap="round";
-    for(var i=0;i<n;i++){
-      var t=n===1?.5:i/(n-1),a0=-.9+t*1.7;
-      ctx.strokeStyle=i%2?"rgba(255,255,255,.14)":"rgba(0,0,0,.22)";
-      ctx.lineWidth=Math.max(1.1,H*.0045);
+/* ---- 頭・胴パーツ（元の大きな頭と服装）----
+   胴は腰を支点に前傾・ひねり（横つぶし）し、裾は骨盤の下に収まる。
+   頭は首を支点に胴より少し遅れて傾き、上下に揺れる。
+   輪郭の影・相手側のリムライト・顎下の影で、手足の描画と質感をそろえる。 */
+function drawFightCore(p,pose,H,part,now){
+  var c=CHARS[p.char],geo=c.geo,limb=c.limb;
+  var img=c.fight&&c.fight[part];
+  var coreH=H*.765,coreW=coreH*geo.aspect;
+  var twist=pose.twist||0;
+  if(!img){ /* 読み込み直後だけの仮表示 */
+    if(part==="torso"){
+      ctx.fillStyle=limb.sleeve;
       ctx.beginPath();
-      ctx.moveTo(Math.sin(a0)*rx*.25,-ry*.92+Math.abs(t-.5)*ry*.2);
-      ctx.quadraticCurveTo(Math.sin(a0)*rx*1.02,-ry*.45,
-        Math.sin(a0)*rx*(spread||1.0),ry*(.1+Math.abs(Math.sin(a0))*.55));
-      ctx.stroke();
+      if(ctx.roundRect)ctx.roundRect(pose.hipX*H-coreW*.30,-(pose.hipY+.30)*H,coreW*.60,H*.34,H*.07);
+      else ctx.rect(pose.hipX*H-coreW*.30,-(pose.hipY+.30)*H,coreW*.60,H*.34);
+      ctx.fill();
+    }else{
+      ctx.fillStyle=limb.skin;
+      ctx.beginPath();ctx.ellipse(pose.hipX*H,-(pose.hipY+.52)*H,coreW*.42,H*.20,0,0,7);ctx.fill();
     }
+    return;
   }
-  /* 髪の後ろ側の塊（ボブは肩まで落ちて首・肩とつながる） */
-  var bob=(look.hairStyle==="bobBang"||look.hairStyle==="bobSide"||look.hairStyle==="shortBob");
-  ctx.fillStyle=hairGrad();
-  ctx.beginPath();
-  if(bob){
-    ctx.moveTo(rx*.72,-ry*.72);
-    ctx.quadraticCurveTo(rx*.25,-ry*1.14,-rx*.55,-ry*1.05);
-    ctx.quadraticCurveTo(-rx*1.14,-ry*.85,-rx*1.10,-ry*.05);
-    ctx.quadraticCurveTo(-rx*1.06,ry*.72,-rx*.82,ry*1.02);
-    ctx.quadraticCurveTo(-rx*.30,ry*1.14,rx*.18,ry*1.02);
-    ctx.quadraticCurveTo(-rx*.25,ry*.55,-rx*.30,-ry*.10);
-    ctx.quadraticCurveTo(-rx*.28,-ry*.75,rx*.72,-ry*.72);
-  }else if(look.hairStyle==="spiky"){
-    var spikes=[[ .95,-.24],[.80,-.52],[.98,-.60],[.58,-.80],[.60,-1.04],[.22,-.90],
-      [.10,-1.12],[-.26,-.94],[-.46,-1.08],[-.66,-.84],[-.98,-.84],[-.90,-.48],
-      [-1.04,-.26],[-.90,.10],[-.58,-.10],[-.2,-.38],[.25,-.46],[.62,-.34]];
-    ctx.moveTo(spikes[0][0]*rx,spikes[0][1]*ry);
-    for(var si=1;si<spikes.length;si++)ctx.lineTo(spikes[si][0]*rx,spikes[si][1]*ry);
-  }else{
-    ctx.moveTo(rx*.88,-ry*.42);
-    ctx.quadraticCurveTo(rx*.75,-ry*1.05,rx*.05,-ry*1.16);
-    ctx.quadraticCurveTo(-rx*.80,-ry*1.12,-rx*1.02,-ry*.45);
-    ctx.quadraticCurveTo(-rx*1.05,ry*.05,-rx*.82,ry*.22);
-    ctx.quadraticCurveTo(-rx*.55,-ry*.25,-rx*.30,-ry*.62);
-    ctx.quadraticCurveTo(rx*.15,-ry*.78,rx*.88,-ry*.42);
+  var squashX=.945-.085*Math.abs(twist)+(part==="head"?.018:0);
+  var squashY=1+clamp((pose.hipY-.295)*.55,-.035,.030);
+  var rot=pose.lean*(part==="head"?.80:.60)+twist*(part==="head"?.055:.030);
+  ctx.save();
+  ctx.translate(pose.hipX*H,-pose.hipY*H);
+  ctx.rotate(rot);
+  ctx.scale(squashX,squashY);
+  var dx=-coreW*geo.neckX+(part==="head"?twist*H*.017:0);
+  var dy=-H*.048-coreH;
+  if(part==="head"){
+    dy+=Math.sin(now*.0055+p.side*2.1)*H*.005-pose.lean*H*.008;
+    /* 顎下の影（胴の上に落ちて首のつながりを見せる） */
+    var neckY=dy+coreH*geo.neckY;
+    var shg=ctx.createRadialGradient(0,neckY+H*.018,0,0,neckY+H*.018,coreW*.24);
+    shg.addColorStop(0,"rgba(70,35,22,.34)");shg.addColorStop(1,"rgba(70,35,22,0)");
+    ctx.save();ctx.translate(0,neckY+H*.018);ctx.scale(1,.34);ctx.translate(0,-(neckY+H*.018));
+    ctx.fillStyle=shg;ctx.beginPath();ctx.arc(0,neckY+H*.018,coreW*.24,0,7);ctx.fill();ctx.restore();
   }
-  ctx.closePath();ctx.fill();
-  ctx.strokeStyle="rgba(20,10,16,.5)";ctx.lineWidth=Math.max(1.3,H*.006);ctx.stroke();
-  hairStrands(bob?7:5,bob?1.02:.92);
-  /* 顔 */
-  var fg=ctx.createRadialGradient(rx*.45,-ry*.45,rx*.15,0,0,rx*1.55);
-  fg.addColorStop(0,shade(skin,.16));fg.addColorStop(.55,skin);fg.addColorStop(1,shade(skin,-.22));
-  ctx.fillStyle=fg;
-  ctx.beginPath();
-  ctx.moveTo(-rx*.30,-ry*.96);
-  ctx.quadraticCurveTo(rx*.55,-ry*1.0,rx*.86,-ry*.55);
-  ctx.quadraticCurveTo(rx*1.0,-ry*.15,rx*.97,ry*.18);
-  ctx.quadraticCurveTo(rx*.92,ry*.52,rx*.52,ry*.82);
-  ctx.quadraticCurveTo(rx*.18,ry*1.02,-rx*.18,ry*.94);
-  ctx.quadraticCurveTo(-rx*.68,ry*.82,-rx*.88,ry*.38);
-  ctx.quadraticCurveTo(-rx*1.0,-ry*.10,-rx*.82,-ry*.58);
-  ctx.quadraticCurveTo(-rx*.62,-ry*.92,-rx*.30,-ry*.96);
-  ctx.closePath();ctx.fill();
-  ctx.strokeStyle="rgba(90,50,35,.45)";ctx.lineWidth=Math.max(1.2,H*.005);ctx.stroke();
-  /* 耳（メガネのつる・髪と接続） */
-  ctx.fillStyle=shade(skin,-.06);
-  ctx.beginPath();ctx.ellipse(-rx*.52,ry*.10,rx*.17,ry*.20,-.1,0,7);ctx.fill();
-  ctx.strokeStyle="rgba(90,50,35,.5)";ctx.lineWidth=Math.max(1.1,H*.0045);ctx.stroke();
-  ctx.strokeStyle="rgba(120,65,45,.55)";
-  ctx.beginPath();ctx.arc(-rx*.52,ry*.10,rx*.085,-1.2,1.6);ctx.stroke();
-  /* 頬の赤み・影 */
-  if(look.blush>0){
-    ctx.fillStyle="rgba(244,130,130,"+(.30*look.blush)+")";
-    ctx.beginPath();ctx.ellipse(rx*.58,ry*.40,rx*.30,ry*.15,-.15,0,7);ctx.fill();
-    ctx.beginPath();ctx.ellipse(-rx*.30,ry*.38,rx*.22,ry*.12,-.1,0,7);ctx.fill();
+  function blit(im,ox,oy,alpha){
+    if(!im)return;
+    ctx.globalAlpha=alpha;ctx.drawImage(im,dx+ox,dy+oy,coreW,coreH);
   }
-  ctx.fillStyle="rgba(150,90,60,.16)";
-  ctx.beginPath();ctx.ellipse(-rx*.72,ry*.42,rx*.30,ry*.48,.25,0,7);ctx.fill();
-  /* 眉 */
-  function brow(cx,cy,w){
-    ctx.strokeStyle=shade(hair,-.05);ctx.lineCap="round";
-    ctx.lineWidth=Math.max(1.6,H*.011*look.brow);
-    ctx.beginPath();
-    ctx.moveTo(cx-w/2,cy+ry*.035);
-    ctx.quadraticCurveTo(cx,cy-ry*.075,cx+w/2,cy-ry*.01);
-    ctx.stroke();
-  }
-  brow(rx*.46,-ry*.26,rx*.48);
-  brow(-rx*.04,-ry*.28,rx*.38);
-  /* 目（前方寄り。奥の目は小さく） */
-  function eye(cx,cy,w,h){
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(cx-w/2,cy);
-    ctx.quadraticCurveTo(cx,cy-h*1.05,cx+w/2,cy-h*.08);
-    ctx.quadraticCurveTo(cx,cy+h*.72,cx-w/2,cy);
-    ctx.closePath();
-    ctx.fillStyle="#fffaf4";ctx.fill();
-    ctx.clip();
-    var ig=ctx.createRadialGradient(cx+w*.06,cy-h*.25,1,cx,cy,h*.95);
-    ig.addColorStop(0,"#7a4a2e");ig.addColorStop(.55,"#3d2417");ig.addColorStop(1,"#170d08");
-    ctx.fillStyle=ig;
-    ctx.beginPath();ctx.arc(cx+w*.05,cy-h*.05,h*.78,0,7);ctx.fill();
-    ctx.fillStyle="#0d0705";
-    ctx.beginPath();ctx.arc(cx+w*.05,cy-h*.05,h*.40,0,7);ctx.fill();
-    ctx.fillStyle="rgba(255,255,255,.95)";
-    ctx.beginPath();ctx.arc(cx+w*.22,cy-h*.34,h*.20,0,7);ctx.fill();
-    ctx.beginPath();ctx.arc(cx-w*.12,cy+h*.22,h*.11,0,7);ctx.fill();
-    ctx.restore();
-    ctx.strokeStyle="#2a1810";ctx.lineCap="round";
-    ctx.lineWidth=Math.max(1.5,H*.0075);
-    ctx.beginPath();
-    ctx.moveTo(cx-w/2,cy);
-    ctx.quadraticCurveTo(cx,cy-h*1.12,cx+w/2,cy-h*.10);
-    ctx.stroke();
-    ctx.strokeStyle="rgba(90,50,35,.4)";ctx.lineWidth=Math.max(1.1,H*.0045);
-    ctx.beginPath();
-    ctx.moveTo(cx-w*.42,cy-h*.95);
-    ctx.quadraticCurveTo(cx,cy-h*1.5,cx+w*.42,cy-h*.95);
-    ctx.stroke();
-  }
-  eye(rx*.46,-ry*.02,rx*.42*look.eye,ry*.22*look.eye);
-  eye(-rx*.04,-ry*.04,rx*.34*look.eye,ry*.20*look.eye);
-  /* 鼻（顔の前端に立体感） */
-  ctx.strokeStyle="rgba(140,80,55,.75)";ctx.lineCap="round";
-  ctx.lineWidth=Math.max(1.4,H*.006);
-  ctx.beginPath();
-  ctx.moveTo(rx*.80,ry*.02);
-  ctx.quadraticCurveTo(rx*1.0,ry*.22,rx*.96,ry*.34);
-  ctx.quadraticCurveTo(rx*.88,ry*.44,rx*.76,ry*.42);
-  ctx.stroke();
-  ctx.fillStyle="rgba(120,65,45,.6)";
-  ctx.beginPath();ctx.arc(rx*.84,ry*.40,Math.max(1.2,H*.005),0,7);ctx.fill();
-  /* 口 */
-  var mx=rx*.40,my=ry*.62;
-  if(look.mouth==="open"){
-    ctx.fillStyle="#8a3b34";
-    ctx.beginPath();ctx.ellipse(mx,my,rx*.145,ry*.095,.1,0,7);ctx.fill();
-    ctx.fillStyle="#e58a8a";
-    ctx.beginPath();ctx.ellipse(mx,my+ry*.055,rx*.11,ry*.055,.1,0,7);ctx.fill();
-    ctx.strokeStyle="rgba(120,55,50,.8)";ctx.lineWidth=Math.max(1.2,H*.005);
-    ctx.beginPath();ctx.ellipse(mx,my,rx*.145,ry*.095,.1,Math.PI*1.05,Math.PI*1.95);ctx.stroke();
-  }else if(look.mouth==="flat"){
-    ctx.strokeStyle="#9a5a4a";ctx.lineCap="round";ctx.lineWidth=Math.max(1.8,H*.008);
-    ctx.beginPath();ctx.moveTo(mx-rx*.20,my);
-    ctx.quadraticCurveTo(mx,my+ry*.035,mx+rx*.20,my-ry*.01);ctx.stroke();
-  }else{
-    ctx.strokeStyle="#b05a52";ctx.lineCap="round";
-    ctx.lineWidth=Math.max(1.9,H*.009);
-    ctx.beginPath();ctx.moveTo(mx-rx*.22,my-ry*.03);
-    ctx.quadraticCurveTo(mx,my+ry*(look.mouth==="smile"?.15:.11),mx+rx*.24,my-ry*.05);ctx.stroke();
-    ctx.strokeStyle="rgba(220,130,125,.55)";ctx.lineWidth=Math.max(1.2,H*.005);
-    ctx.beginPath();ctx.moveTo(mx-rx*.13,my+ry*.10);
-    ctx.quadraticCurveTo(mx,my+ry*.16,mx+rx*.14,my+ry*.085);ctx.stroke();
-  }
-  if(p.char===5){                                   /* じゅん: 笑いじわ */
-    ctx.strokeStyle="rgba(140,85,60,.5)";ctx.lineWidth=Math.max(1.1,H*.0045);ctx.lineCap="round";
-    ctx.beginPath();ctx.moveTo(rx*.72,ry*.42);
-    ctx.quadraticCurveTo(rx*.60,ry*.58,rx*.66,ry*.70);ctx.stroke();
-    ctx.beginPath();ctx.moveTo(-rx*.34,ry*.40);
-    ctx.quadraticCurveTo(-rx*.24,ry*.56,-rx*.30,ry*.68);ctx.stroke();
-  }
-  /* 前髪・横髪（顔と髪の境界を自然に） */
-  ctx.fillStyle=hairGrad();
-  ctx.beginPath();
-  if(look.hairStyle==="bobBang"){
-    ctx.moveTo(-rx*.98,-ry*.30);
-    ctx.quadraticCurveTo(-rx*.95,-ry*1.02,-rx*.25,-ry*1.12);
-    ctx.quadraticCurveTo(rx*.65,-ry*1.10,rx*.95,-ry*.55);
-    ctx.quadraticCurveTo(rx*1.0,-ry*.34,rx*.86,-ry*.33);
-    for(var fb=0;fb<5;fb++){
-      var fx0=rx*(.86-fb*.36);
-      ctx.quadraticCurveTo(fx0-rx*.18,-ry*.24,fx0-rx*.36,-ry*.35);
-    }
-    ctx.quadraticCurveTo(-rx*.95,-ry*.42,-rx*.98,-ry*.30);
-  }else if(look.hairStyle==="bobSide"||look.hairStyle==="shortBob"){
-    ctx.moveTo(-rx*.98,-ry*.18);
-    ctx.quadraticCurveTo(-rx*.92,-ry*1.05,-rx*.15,-ry*1.13);
-    ctx.quadraticCurveTo(rx*.72,-ry*1.08,rx*.97,-ry*.48);
-    ctx.quadraticCurveTo(rx*.70,-ry*.38,rx*.30,-ry*.46);
-    ctx.quadraticCurveTo(-rx*.25,-ry*.58,-rx*.62,-ry*.50);
-    ctx.quadraticCurveTo(-rx*.92,-ry*.42,-rx*.98,-ry*.18);
-  }else if(look.hairStyle==="spiky"){
-    var fringe=[[-.98,-.14],[-.94,-.62],[-.68,-1.02],[-.48,-.80],[-.28,-1.16],
-      [-.02,-.88],[.18,-1.14],[.42,-.84],[.66,-1.02],[.86,-.68],[.98,-.34],
-      [.72,-.42],[.52,-.27],[.30,-.44],[.06,-.29],[-.18,-.46],[-.42,-.31],
-      [-.66,-.44],[-.84,-.30]];
-    ctx.moveTo(fringe[0][0]*rx,fringe[0][1]*ry);
-    for(var fi=1;fi<fringe.length;fi++)ctx.lineTo(fringe[fi][0]*rx,fringe[fi][1]*ry);
-  }else{                                            /* swept / greyShort: 流した前髪 */
-    var lift=look.hairStyle==="greyShort"?.14:0;
-    ctx.moveTo(-rx*.95,-ry*.22);
-    ctx.quadraticCurveTo(-rx*.90,-ry*1.08,-rx*.05,-ry*1.16);
-    ctx.quadraticCurveTo(rx*.78,-ry*1.10,rx*.96,-ry*(.52+lift));
-    ctx.quadraticCurveTo(rx*.55,-ry*(.66+lift),rx*.05,-ry*(.60+lift));
-    ctx.quadraticCurveTo(-rx*.55,-ry*(.52+lift),-rx*.95,-ry*.22);
-  }
-  ctx.closePath();ctx.fill();
-  ctx.strokeStyle="rgba(20,10,16,.45)";ctx.lineWidth=Math.max(1.2,H*.005);ctx.stroke();
-  hairStrands(6,.85);
-  if(look.hairStyle==="swept"||look.hairStyle==="greyShort"){
-    ctx.lineCap="round";
-    for(var sw=0;sw<5;sw++){
-      ctx.strokeStyle=sw%2?"rgba(255,255,255,.20)":"rgba(0,0,0,.28)";
-      ctx.lineWidth=Math.max(1.2,H*.005);
-      ctx.beginPath();
-      ctx.moveTo(rx*(.78-sw*.16),-ry*(.62+sw*.07));
-      ctx.quadraticCurveTo(rx*(.25-sw*.14),-ry*(1.02+sw*.02),
-        -rx*(.45+sw*.09),-ry*(.78-sw*.05));
-      ctx.stroke();
-    }
-    ctx.fillStyle=hairGrad();                       /* もみあげ */
-    ctx.beginPath();
-    ctx.moveTo(-rx*.72,-ry*.30);ctx.lineTo(-rx*.50,-ry*.34);
-    ctx.lineTo(-rx*.54,ry*.16);ctx.lineTo(-rx*.74,ry*.05);
-    ctx.closePath();ctx.fill();
-  }
-  if(bob){                                          /* 横髪（頬の横を落ちる） */
-    ctx.fillStyle=hairGrad();
-    ctx.beginPath();
-    ctx.moveTo(rx*.88,-ry*.42);
-    ctx.quadraticCurveTo(rx*1.04,ry*.05,rx*.94,ry*.62);
-    ctx.quadraticCurveTo(rx*.80,ry*.78,rx*.70,ry*.55);
-    ctx.quadraticCurveTo(rx*.76,ry*.05,rx*.70,-ry*.38);
-    ctx.closePath();ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(-rx*.86,-ry*.35);
-    ctx.quadraticCurveTo(-rx*1.02,ry*.25,-rx*.90,ry*.92);
-    ctx.quadraticCurveTo(-rx*.66,ry*1.0,-rx*.58,ry*.72);
-    ctx.quadraticCurveTo(-rx*.66,ry*.10,-rx*.62,-ry*.32);
-    ctx.closePath();ctx.fill();
-    ctx.strokeStyle="rgba(20,10,16,.4)";ctx.lineWidth=Math.max(1.1,H*.0045);ctx.stroke();
-  }
-  /* 髪のハイライト */
-  ctx.strokeStyle="rgba(255,255,255,.10)";ctx.lineCap="round";
-  ctx.lineWidth=H*.011;
-  ctx.beginPath();
-  ctx.moveTo(-rx*.58,-ry*.90);
-  ctx.quadraticCurveTo(rx*.05,-ry*1.08,rx*.58,-ry*.86);
-  ctx.stroke();
-  /* メガネ（耳までつるがつながる） */
-  if(look.glasses){
-    ctx.strokeStyle=look.glasses===2?"#26262c":"#4a4038";
-    ctx.lineWidth=look.glasses===2?H*.0095:H*.0065;
-    function lens(cx,cy,w,h){
-      ctx.fillStyle="rgba(200,225,255,.10)";
-      ctx.beginPath();
-      if(ctx.roundRect)ctx.roundRect(cx-w/2,cy-h/2,w,h,h*.32);else ctx.rect(cx-w/2,cy-h/2,w,h);
-      ctx.fill();ctx.stroke();
-      ctx.strokeStyle="rgba(255,255,255,.35)";ctx.lineWidth=Math.max(1.1,H*.004);
-      ctx.beginPath();ctx.moveTo(cx-w*.28,cy+h*.30);ctx.lineTo(cx+w*.05,cy-h*.32);ctx.stroke();
-      ctx.strokeStyle=look.glasses===2?"#26262c":"#4a4038";
-      ctx.lineWidth=look.glasses===2?H*.0095:H*.0065;
-    }
-    lens(rx*.46,-ry*.02,rx*.60,ry*.48);
-    lens(-rx*.04,-ry*.04,rx*.50,ry*.44);
-    ctx.beginPath();                                /* ブリッジ */
-    ctx.moveTo(rx*.21,-ry*.10);ctx.quadraticCurveTo(rx*.20,-ry*.17,rx*.18,-ry*.10);ctx.stroke();
-    ctx.beginPath();                                /* つる→耳 */
-    ctx.moveTo(-rx*.29,-ry*.12);
-    ctx.quadraticCurveTo(-rx*.48,-ry*.14,-rx*.52,-ry*.02);
-    ctx.stroke();
-  }
+  var dark=c.fight[part+"Dark"],tint=c.fight[part+"Tint"],white=c.fight[part+"White"];
+  blit(dark,H*.013,H*.017,.30);                 /* 落ち影 */
+  blit(tint,H*.010,-H*.004,.20);                /* 相手側のリムライト */
+  var ow=Math.max(1.6,H*.0062);
+  blit(dark,-ow,0,.34);blit(dark,ow,0,.34);     /* 輪郭（手足の線と統一） */
+  blit(dark,0,-ow,.30);blit(dark,0,ow,.30);
+  blit(img,0,0,1);
+  if(p.flashT>0)blit(white,0,0,clamp(p.flashT*3.0,0,.55));
+  ctx.globalAlpha=1;
   ctx.restore();
-  /* 被弾フラッシュ（頭+胴のシルエット） */
-  if(p.flashT>0){
-    ctx.save();
-    ctx.globalAlpha=clamp(p.flashT*3.2,0,.5);
-    ctx.fillStyle="#ff5040";
-    torsoPath();ctx.fill();
-    ctx.beginPath();ctx.ellipse(HC.x,HC.y,rx*1.02,ry*1.05,lean*.45,0,7);ctx.fill();
-    ctx.restore();
-  }
 }
 function drawFighter(p,now){
   var c=CHARS[p.char],limb=c.limb;
   var shrink=p.shrinkT>0?.62:1;
-  var H=SCALE*3.55*shrink;
-  var W=H*.42;
+  var H=SCALE*4.02*shrink;
+  var W=H*.50;
   var x=sx(p.x),feetY=sy(p.y);
   var down=p.downT>0||p.dead;
   /* shadow */
@@ -2681,7 +2278,7 @@ function drawFighter(p,now){
     ctx.restore();
     var lbl=isMe?"あなた":(mode==="bot"?"BOT":"あいて");
     var bobY=isMe?Math.sin(now*.006)*SCALE*.05:0;
-    var ly=feetY-H-SCALE*.34+bobY;
+    var ly=feetY-H*1.13-SCALE*.30+bobY;
     ctx.save();
     ctx.font="900 "+Math.round(SCALE*.36)+"px sans-serif";
     var tw=ctx.measureText(lbl).width,pad=SCALE*.16,bh=SCALE*.52;
@@ -2732,16 +2329,16 @@ function drawFighter(p,now){
   function PX(v){return v*H;} function PY(v){return -v*H;}
   /* 肩アンカー: 体のひねり・傾きに連動 */
   function shoulder(front){
-    var lx=(front?.078:-.078)*(1-.15*Math.abs(pose.twist));
-    var ly=.215;
-    var cos=Math.cos(pose.lean),sin=Math.sin(pose.lean);
+    var lx=(front?.142:-.142)*(1-.10*Math.abs(pose.twist));
+    var ly=.272;
+    var cos=Math.cos(pose.lean*.60),sin=Math.sin(pose.lean*.60);
     var rx=lx*cos+ly*sin,ry=-lx*sin+ly*cos;
-    rx+=pose.twist*(front?.055:-.045);
-    ry+=pose.twist*(front?-.014:.010);
+    rx+=pose.twist*(front?.035:-.025);
+    ry+=pose.twist*(front?-.012:.010);
     return {x:pose.hipX+rx,y:pose.hipY+ry};
   }
   var shF=shoulder(true),shB=shoulder(false);
-  var hipF={x:pose.hipX+.052,y:pose.hipY-.01},hipB={x:pose.hipX-.052,y:pose.hipY-.01};
+  var hipF={x:pose.hipX+.066,y:pose.hipY-.01},hipB={x:pose.hipX-.066,y:pose.hipY-.01};
   var glowCol=pose.glow>.15?("rgba("+c.rgb+","+(.55*pose.glow)+")"):null;
   var strikeBackArm=p.atkT>0&&p.atkType==="punch"&&p.atkAlt!==1;
   var bothFront=p.guarding||p.guardStunT>0||p.throwT>0||p.specialT>0||cutinSide===p.side;
@@ -2749,11 +2346,11 @@ function drawFighter(p,now){
   drawLeg(PX(hipB.x),PY(hipB.y),PX(pose.ftbx),PY(pose.ftby),H,limb,true,1,pose.footAngB);
   if(!strikeBackArm&&!bothFront)
     drawArm(PX(shB.x),PY(shB.y),PX(pose.fbx),PY(pose.fby),H,limb,true,pose.sFB,false,glowCol);
+  /* 胴（裾は骨盤に収まる）→ 骨盤 → 手前の脚 → 頭（首でつながる） */
+  drawFightCore(p,pose,H,"torso",now);
   drawPelvis(pose,H,limb);
-  /* 頭・首・胴（手足と同じ描画で一体。顔は相手向き） */
-  drawTorsoHead(p,pose,H,limb);
-  /* 手前の脚 */
   drawLeg(PX(hipF.x),PY(pose.hipY-.01),PX(pose.ftfx),PY(pose.ftfy),H,limb,false,pose.sLeg,pose.footAngF);
+  drawFightCore(p,pose,H,"head",now);
   /* 打撃のスピードライン（補助） */
   if(p.atkT>0){
     var a=atkSpec(p),elapsed=a.startup+a.active+a.recover-p.atkT;
@@ -2780,22 +2377,22 @@ function drawFighter(p,now){
     ctx.save();
     ctx.strokeStyle="rgba(125,211,252,.75)";ctx.lineWidth=SCALE*.05;
     ctx.shadowColor="#38bdf8";ctx.shadowBlur=12;
-    ctx.beginPath();ctx.arc(H*.14,-H*.62,H*.36,-1.05,1.05);ctx.stroke();
+    ctx.beginPath();ctx.arc(H*.16,-H*.66,H*.38,-1.05,1.05);ctx.stroke();
     ctx.strokeStyle="rgba(255,255,255,.5)";ctx.lineWidth=SCALE*.022;
-    ctx.beginPath();ctx.arc(H*.14,-H*.62,H*.31,-.9,.9);ctx.stroke();
+    ctx.beginPath();ctx.arc(H*.16,-H*.66,H*.33,-.9,.9);ctx.stroke();
     ctx.restore();
   }
   ctx.restore();
   /* crown + shrink label */
   if(championSide===p.side&&mode!=="demo"&&!down){
     ctx.font=Math.round(SCALE*.62)+"px sans-serif";ctx.textAlign="center";
-    ctx.fillText("👑",x,feetY-H-SCALE*.14+Math.sin(now*.005)*3);
+    ctx.fillText("👑",x,feetY-H*1.13-SCALE*.10+Math.sin(now*.005)*3);
   }
   if(p.shrinkT>0){
     ctx.font="900 "+Math.round(SCALE*.34)+"px sans-serif";ctx.textAlign="center";
     ctx.fillStyle="#f9a8d4";ctx.strokeStyle="rgba(0,0,0,.6)";ctx.lineWidth=3;
     var lbl="ちびっこ "+Math.ceil(p.shrinkT);
-    ctx.strokeText(lbl,x,feetY-H-SCALE*.2);ctx.fillText(lbl,x,feetY-H-SCALE*.2);
+    ctx.strokeText(lbl,x,feetY-H*1.13-SCALE*.16);ctx.fillText(lbl,x,feetY-H*1.13-SCALE*.16);
   }
   if(down&&!p.dead){
     ctx.font=Math.round(SCALE*.4)+"px sans-serif";ctx.textAlign="center";
@@ -2832,15 +2429,22 @@ function drawProjectile(pr,now){
 function drawFx(now){
   for(var i=0;i<afterimages.length;i++){
     var a=afterimages[i],c=CHARS[a.char];
-    var H=SCALE*3.55*(a.shrink?.62:1);
-    ctx.save();ctx.globalAlpha=a.life*1.1;
+    var H=SCALE*4.02*(a.shrink?.62:1);
+    ctx.save();ctx.globalAlpha=a.life*.85;
     ctx.translate(sx(a.x),sy(a.y));ctx.scale(a.face*viewFlip(),1);
-    ctx.fillStyle=c.color;
-    ctx.beginPath();ctx.ellipse(H*.02,-H*.77,H*.19,H*.22,0,0,7);ctx.fill();   /* 頭 */
-    ctx.beginPath();                                                            /* 胴+脚 */
-    if(ctx.roundRect)ctx.roundRect(-H*.11,-H*.58,H*.23,H*.52,H*.09);
-    else ctx.rect(-H*.11,-H*.58,H*.23,H*.52);
-    ctx.fill();
+    var coreH=H*.765,coreW=coreH*c.geo.aspect;
+    var adx=-coreW*c.geo.neckX,ady=-H*(.295+.048)-coreH;
+    if(c.fight&&c.fight.torsoTint){
+      ctx.drawImage(c.fight.torsoTint,adx,ady,coreW,coreH);
+      ctx.drawImage(c.fight.headTint,adx,ady,coreW,coreH);
+    }else{
+      ctx.fillStyle=c.color;
+      ctx.beginPath();ctx.ellipse(0,-H*.78,coreW*.42,H*.20,0,0,7);ctx.fill();
+      ctx.beginPath();
+      if(ctx.roundRect)ctx.roundRect(-H*.12,-H*.60,H*.24,H*.54,H*.09);
+      else ctx.rect(-H*.12,-H*.60,H*.24,H*.54);
+      ctx.fill();
+    }
     ctx.restore();
   }
   for(var j=0;j<particles.length;j++){
@@ -2883,7 +2487,7 @@ function render(now){
   [0.16,0.84].forEach(function(t,i){
     var sway=Math.sin(now*.0007+i*2.4)*VW*.05;
     var grad=ctx.createLinearGradient(VW*t,0,VW*.5+sway,GROUND_Y);
-    grad.addColorStop(0,"rgba(255,240,200,.20)");grad.addColorStop(1,"rgba(255,240,200,0)");
+    grad.addColorStop(0,"rgba(255,240,200,.27)");grad.addColorStop(1,"rgba(255,240,200,0)");
     ctx.fillStyle=grad;ctx.beginPath();
     ctx.moveTo(VW*t-14,0);ctx.lineTo(VW*t+14,0);
     ctx.lineTo(VW*.5+sway+SCALE*3.4,GROUND_Y);ctx.lineTo(VW*.5+sway-SCALE*3.4,GROUND_Y);
